@@ -21,6 +21,9 @@ GMNI_USG_COMPLETION = "candidatesTokenCount"
 
 GMNI_ROLE_USER = "user"
 GMNI_ROLE_MODEL = "model"
+GMNI_ACTION_GENERATE_CONTENT = "generatecontent"
+GMNI_CHAT_PREFIXES = ("gemini-", "gemma-")
+GMNI_EXCLUDED_SUFFIXES = ("-image",)
 
 # Groq  API fields
 GROQ_FLD_ROLE = "role"
@@ -32,6 +35,10 @@ GROQ_FLD_MODEL = "model"
 GROQ_FLD_USAGE = "usage"
 GROQ_FLD_ERROR = "error"
 GROQ_FLD_ERROR_CODE = "code"
+GROQ_FLD_CONTEXT_WINDOW = "context_window"
+GROQ_FLD_OUTPUT_MODALITIES = "output_modalities"
+GROQ_FLD_ACTIVE = "active"
+GROQ_MODALITY_TEXT = "text"
 
 GROQ_USG_PROMPT = "prompt_tokens"
 GROQ_USG_COMPLETION = "completion_tokens"
@@ -83,6 +90,11 @@ MSG_LANG_MODEL_ERROR = "could not process that query, something went wrong"
 MSG_NO_INTERNET = (
     "you seem to be offline, please check your internet connection"
 )
+MSG_FETCHING_MODELS = "fetching models..."
+MSG_VALIDATING_KEY = "validating key..."
+MSG_NO_MODELS = "no models found"
+MSG_MODEL_SELECT = "please select a language model"
+MSG_MAX_ATTEMPTS_EXCEEDED = "maximum attempts exceeded"
 
 # commands
 CMD_SELECT = ":select"

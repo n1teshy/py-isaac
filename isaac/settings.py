@@ -5,10 +5,11 @@ import os
 import re
 import shutil
 import string
+import sys
 import threading
 from glob import glob
 
-from yapper import GeminiModel, GroqModel, PiperVoiceGB, PiperVoiceUS
+from yapper import PiperVoiceGB, PiperVoiceUS
 from yapper.constants import piper_voice_quality_map
 from yapper.utils import download_piper_model
 
@@ -180,23 +181,40 @@ class Settings(SettingsInterface):
         """
         if self.response_generator is None:
             self.select_lm_provider()
+            return
 
-        options = (
-            [model.value for model in GroqModel]
-            if self.response_generator == c.RSPNS_GNRTR_GROQ
-            else [model.value for model in GeminiModel]
-        )
-        idx = select_from(
-            options, prompt="please select a language model", allow_none=False
-        )
         if self.response_generator == c.RSPNS_GNRTR_GEMINI:
-            self.gemini_model = options[idx]
             if self.gemini_key is None:
                 self.set_key()
+            if self.gemini_key is None:
+                return
+            safe_print(c.MSG_FETCHING_MODELS)
+            try:
+                options = GeminiThinker.fetch_models(self.gemini_key)
+            except Exception as e:
+                safe_print(e)
+                return
         else:
-            self.groq_model = options[idx]
             if self.groq_key is None:
                 self.set_key()
+            if self.groq_key is None:
+                return
+            safe_print(c.MSG_FETCHING_MODELS)
+            try:
+                options = GroqThinker.fetch_models(self.groq_key)
+            except Exception as e:
+                safe_print(e)
+                return
+
+        if not options:
+            safe_print(c.MSG_NO_MODELS)
+            return
+
+        idx = select_from(options, prompt=c.MSG_MODEL_SELECT, allow_none=False)
+        if self.response_generator == c.RSPNS_GNRTR_GEMINI:
+            self.gemini_model = options[idx]
+        else:
+            self.groq_model = options[idx]
 
         self.initialize_thinker()
         self.dump_to_cache()
@@ -204,20 +222,40 @@ class Settings(SettingsInterface):
     def set_key(self):
         """sets the key for the currently selected language model provider."""
         if self.response_generator is None:
-            self.select_lm()
-        while True:
+            self.select_lm_provider()
+            return
+
+        current_key = (
+            self.groq_key
+            if self.response_generator == c.RSPNS_GNRTR_GROQ
+            else self.gemini_key
+        )
+        for _ in range(3 if current_key is not None else sys.maxsize):
             key = getpass.getpass(
                 f"please enter your {self.response_generator} key: "
             ).strip()
             if len(key) == 0:
                 safe_print("invalid key")
                 continue
-            if self.response_generator == c.RSPNS_GNRTR_GROQ:
-                self.groq_key = key
-            else:
-                self.gemini_key = key
-            break
-        self.dump_to_cache()
+            safe_print(c.MSG_VALIDATING_KEY)
+            try:
+                if self.response_generator == c.RSPNS_GNRTR_GROQ:
+                    models = GroqThinker.fetch_models(key)
+                    self.groq_key = key
+                else:
+                    models = GeminiThinker.fetch_models(key)
+                    self.gemini_key = key
+                if not models:
+                    safe_print(c.MSG_NO_MODELS)
+                    continue
+                self.dump_to_cache()
+                break
+            except Exception as e:
+                safe_print(e)
+                continue
+        else:
+            safe_print(c.MSG_MAX_ATTEMPTS_EXCEEDED)
+
         safe_print()
 
     def instruct_lm(self):

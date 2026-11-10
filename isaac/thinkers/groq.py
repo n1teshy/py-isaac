@@ -1,6 +1,6 @@
 from typing import Optional
 
-import requests
+from groq import Groq
 
 import isaac.constants as c
 import isaac.globals as glb
@@ -11,16 +11,31 @@ from isaac.thinkers.utils import format_messages, update_token_cost
 class GroqThinker(ThinkerInterface):
     def __init__(self, config: ThinkerConfig):
         super().__init__(config)
+        self.client = Groq(api_key=self.config.api_key)
+
+    @staticmethod
+    def fetch_models(api_key: str) -> list[str]:
+        client = Groq(api_key=api_key)
+        models = []
+        for model in client.models.list().data:
+            if not getattr(model, c.GROQ_FLD_ACTIVE, True):
+                continue
+            output_modalities = getattr(
+                model, c.GROQ_FLD_OUTPUT_MODALITIES, None
+            )
+            if output_modalities is None and getattr(
+                model, "model_extra", None
+            ):
+                output_modalities = model.model_extra.get(
+                    c.GROQ_FLD_OUTPUT_MODALITIES
+                )
+            if output_modalities and c.GROQ_MODALITY_TEXT in output_modalities:
+                models.append(model.id)
+        return sorted(models)
 
     def think(
         self, query: str, options: Optional[ThoughtOptions] = None
     ) -> str:
-        url = "https://api.groq.com/openai/v1/chat/completions"
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.config.api_key}",
-            "User-Agent": "curl/7.68.0",
-        }
         past_exchanges = (
             ((options and options.history) or glb.past_exchanges)
             if glb.settings.context_enabled
@@ -37,25 +52,22 @@ class GroqThinker(ThinkerInterface):
             or self.config.system_message,
             past_exchanges=past_exchanges,
         )
-        data = {
-            c.GROQ_FLD_MESSAGES: messages,
-            c.GROQ_FLD_MODEL: self.config.model,
-        }
-        response = requests.post(url, json=data, headers=headers).json()
-        if c.GROQ_FLD_ERROR in response:
-            if (
-                response[c.GROQ_FLD_ERROR].get(c.GROQ_FLD_ERROR_CODE)
-                == "model_decommissioned"
-            ):
+        try:
+            response = self.client.chat.completions.create(
+                model=self.config.model,
+                messages=messages,
+            )
+            if response.usage:
+                update_token_cost(
+                    response.usage.prompt_tokens or 0,
+                    response.usage.completion_tokens or 0,
+                )
+            return response.choices[0].message.content or ""
+        except Exception as e:
+            err_msg = str(e)
+            if "model_decommissioned" in err_msg:
                 return (
                     f"the model '{self.config.model}' has been decommissioned"
                     ", please use another Groq model."
                 )
-            return c.MSG_LANG_MODEL_ERROR
-        update_token_cost(
-            response[c.GROQ_FLD_USAGE][c.GROQ_USG_PROMPT],
-            response[c.GROQ_FLD_USAGE][c.GROQ_USG_COMPLETION],
-        )
-        return response[c.GROQ_FLD_CHOICES][0][c.GROQ_FLD_MESSAGE][
-            c.GROQ_FLD_CONTENT
-        ]
+            return err_msg or c.MSG_LANG_MODEL_ERROR

@@ -1,6 +1,7 @@
 from typing import Optional
 
-import requests
+from google import genai
+from google.genai import types
 
 import isaac.constants as c
 import isaac.globals as glb
@@ -11,20 +12,36 @@ from isaac.thinkers.utils import update_token_cost
 class GeminiThinker(ThinkerInterface):
     def __init__(self, config: ThinkerConfig):
         super().__init__(config)
+        self.client = genai.Client(api_key=self.config.api_key)
+
+    @staticmethod
+    def fetch_models(api_key: str) -> list[str]:
+        client = genai.Client(api_key=api_key)
+        models = []
+        for model in client.models.list():
+            actions = (
+                getattr(model, "supported_actions", None)
+                or getattr(model, "supported_generation_methods", None)
+                or []
+            )
+            if any(
+                c.GMNI_ACTION_GENERATE_CONTENT in str(action).lower()
+                for action in actions
+            ):
+                name = (
+                    model.name.split("/")[-1]
+                    if model.name
+                    else model.base_model_id
+                )
+                if name.startswith(c.GMNI_CHAT_PREFIXES) and not name.endswith(
+                    c.GMNI_EXCLUDED_SUFFIXES
+                ):
+                    models.append(name)
+        return sorted(models)
 
     def think(
         self, query: str, options: Optional[ThoughtOptions] = None
     ) -> str:
-        base = "https://generativelanguage.googleapis.com/v1beta/models"
-        url = f"{base}/{self.config.model}:generateContent?key={self.config.api_key}"
-        data = {}
-        data[c.GMNI_FLD_SYS_INST] = {
-            c.GMNI_FLD_PARTS: {
-                c.GMNI_FLD_TEXT: (options and options.system_message)
-                or self.config.system_message
-                or "Hi"
-            }
-        }
         past_exchanges = (
             ((options and options.history) or glb.past_exchanges)
             if glb.settings.context_enabled
@@ -33,32 +50,41 @@ class GeminiThinker(ThinkerInterface):
         contents = []
         for user_msg, assistant_msg in past_exchanges:
             contents.append(
-                {
-                    c.GMNI_FLD_ROLE: c.GMNI_ROLE_USER,
-                    c.GMNI_FLD_PARTS: [{c.GMNI_FLD_TEXT: user_msg}],
-                }
+                types.Content(
+                    role=c.GMNI_ROLE_USER,
+                    parts=[types.Part.from_text(text=user_msg)],
+                )
             )
             contents.append(
-                {
-                    c.GMNI_FLD_ROLE: c.GMNI_ROLE_MODEL,
-                    c.GMNI_FLD_PARTS: [{c.GMNI_FLD_TEXT: assistant_msg}],
-                }
+                types.Content(
+                    role=c.GMNI_ROLE_MODEL,
+                    parts=[types.Part.from_text(text=assistant_msg)],
+                )
             )
         contents.append(
-            {
-                c.GMNI_FLD_ROLE: c.GMNI_ROLE_USER,
-                c.GMNI_FLD_PARTS: [{c.GMNI_FLD_TEXT: query}],
-            }
-        )
-        data[c.GMNI_FLD_CONTENTS] = contents
-        response = requests.post(url, json=data).json()
-        if c.GMNI_FLD_ERROR in response:
-            return response[c.GMNI_FLD_ERROR].get(
-                c.GMNI_FLD_MESSAGE, c.MSG_LANG_MODEL_ERROR
+            types.Content(
+                role=c.GMNI_ROLE_USER,
+                parts=[types.Part.from_text(text=query)],
             )
-        update_token_cost(
-            response[c.GMNI_FLD_USAGE][c.GMNI_USG_PROMPT],
-            response[c.GMNI_FLD_USAGE][c.GMNI_USG_COMPLETION],
         )
-        content = response[c.GMNI_FLD_CANDIDATES][0][c.GMNI_FLD_CONTENT]
-        return content[c.GMNI_FLD_PARTS][0][c.GMNI_FLD_TEXT]
+        system_instruction = (
+            (options and options.system_message)
+            or self.config.system_message
+            or "Hi"
+        )
+        try:
+            response = self.client.models.generate_content(
+                model=self.config.model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction
+                ),
+            )
+            if response.usage_metadata:
+                update_token_cost(
+                    response.usage_metadata.prompt_token_count or 0,
+                    response.usage_metadata.candidates_token_count or 0,
+                )
+            return response.text or ""
+        except Exception as e:
+            return str(e) or c.MSG_LANG_MODEL_ERROR

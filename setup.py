@@ -28,6 +28,8 @@ setup(
         "numpy",
         "rich",
         "requests",
+        "google-genai",
+        "groq",
         "pyreadline3; sys_platform == 'win32'",
     ],
     extras_require={"custom-voice": ["pocket-tts"]},
