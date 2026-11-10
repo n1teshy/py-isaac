@@ -56,18 +56,23 @@ def command_completer(text: str, state: int) -> Optional[str]:
     return options[state] if state < len(options) else None
 
 
-def main():
-    """starts the REPL loop."""
+def setup_completion():
     try:
         delims = readline.get_completer_delims().replace(":", "")
         readline.set_completer_delims(delims)
     except AttributeError:
-        # might fail on windows
-        pass
+        pass  # pyreadline3 on Windows
 
     readline.set_completer(command_completer)
-    readline.parse_and_bind("tab: complete")
+    if "libedit" in (readline.__doc__ or ""):
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
 
+
+def main():
+    """starts the REPL loop."""
+    setup_completion()
     clear()
     print_welcome()
     glb.settings = Settings()
