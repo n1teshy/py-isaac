@@ -43,9 +43,9 @@ class GeminiThinker(ThinkerInterface):
         self, query: str, options: Optional[ThoughtOptions] = None
     ) -> str:
         past_exchanges = (
-            ((options and options.history) or glb.past_exchanges)
-            if glb.settings.context_enabled
-            else []
+            options.history
+            if options and options.history is not None
+            else glb.past_exchanges
         )
         contents = []
         for user_msg, assistant_msg in past_exchanges:
@@ -68,17 +68,20 @@ class GeminiThinker(ThinkerInterface):
             )
         )
         system_instruction = (
-            (options and options.system_message)
-            or self.config.system_message
-            or "Hi"
+            options.system_message
+            if options and options.system_message is not None
+            else self.config.system_message
+        )
+        config = (
+            types.GenerateContentConfig(system_instruction=system_instruction)
+            if system_instruction
+            else None
         )
         try:
             response = self.client.models.generate_content(
                 model=self.config.model,
                 contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction
-                ),
+                config=config,
             )
             if response.usage_metadata:
                 update_token_cost(

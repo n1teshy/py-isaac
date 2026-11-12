@@ -30,6 +30,8 @@ setup(
         "requests",
         "google-genai",
         "groq",
+        "lancedb",
+        "fastembed",
         "pyreadline3; sys_platform == 'win32'",
     ],
     extras_require={"custom-voice": ["pocket-tts"]},

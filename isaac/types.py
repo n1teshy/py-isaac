@@ -14,7 +14,6 @@ class SettingsInterface(ABC):
     piper_voice: str
     response_generator: Literal["gemini", "groq"]
     system_message = Optional[str]
-    context_enabled: bool
     shell: str
     prompt_tokens: int
     completion_tokens: int

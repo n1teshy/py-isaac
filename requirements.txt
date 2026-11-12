@@ -9,5 +9,7 @@ rich
 requests
 google-genai
 groq
+lancedb
+fastembed
 
 pyreadline3; sys_platform == 'win32'

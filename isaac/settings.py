@@ -17,6 +17,7 @@ import isaac.constants as c
 import isaac.globals as glb
 import isaac.sync as sync
 from isaac.listeners.py_listener import ListenOptions, PyListener
+from isaac.memory import Memory
 from isaac.speakers.piper import PiperSpeaker
 from isaac.speakers.utils import mute
 from isaac.thinkers import ThinkerConfig
@@ -83,7 +84,6 @@ class Settings(SettingsInterface):
         )
         self.response_generator = cache[c.STNG_FLD_RSPNS_GENERATOR]
         self.system_message = cache[c.STNG_FLD_SYS_MESSAGE]
-        self.context_enabled = cache[c.STNG_FLD_CONTEXT_ENABLED]
         self.shell = cache[c.STNG_FLD_SHELL]
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -125,7 +125,6 @@ class Settings(SettingsInterface):
                         },
                         c.STNG_FLD_RSPNS_GENERATOR: None,
                         c.STNG_FLD_SYS_MESSAGE: None,
-                        c.STNG_FLD_CONTEXT_ENABLED: True,
                         c.STNG_FLD_SHELL: c.FILE_SHELL,
                     },
                     f,
@@ -153,7 +152,6 @@ class Settings(SettingsInterface):
         }
         cache[c.STNG_FLD_RSPNS_GENERATOR] = self.response_generator
         cache[c.STNG_FLD_SYS_MESSAGE] = self.system_message
-        cache[c.STNG_FLD_CONTEXT_ENABLED] = self.context_enabled
         cache[c.STNG_FLD_SHELL] = self.shell
         json.dump(
             cache, open(c.FILE_SETTINGS, "w", encoding="utf-8"), indent=2
@@ -271,14 +269,6 @@ class Settings(SettingsInterface):
             break
         self.system_message = message
         self.initialize_thinker()
-        self.dump_to_cache()
-
-    def toggle_context(self):
-        """
-        toggles the use of context to help the model come up with coherent
-        responses.
-        """
-        self.context_enabled = not self.context_enabled
         self.dump_to_cache()
 
     def enable_speech(self):
@@ -441,3 +431,5 @@ class Settings(SettingsInterface):
         self.initialize_thinker()
         if self.speech_enabled:
             self.enable_speech()
+        if glb.memory is None:
+            glb.memory = Memory()

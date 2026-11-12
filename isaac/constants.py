@@ -59,7 +59,6 @@ STNG_FLD_VOICE = "voice"
 STNG_FLD_IS_ENABLED = "isEnabled"
 STNG_FLD_RSPNS_GENERATOR = "responseGenerator"
 STNG_FLD_SYS_MESSAGE = "systemMessage"
-STNG_FLD_CONTEXT_ENABLED = "contextEnabled"
 STNG_FLD_SHELL = "shell"
 
 # Response generator APIs
@@ -80,6 +79,17 @@ else:
     sys.exit()
 
 VOICES_DIR = os.path.join(APP_DIR, "voices")
+MEMORY_DIR = path.join(APP_DIR, "memory")
+
+MEMORY_TABLE = "facts"
+MEMORY_MODEL = "BAAI/bge-small-en-v1.5"
+MEMORY_LIMIT = 3
+RECENCY_LIMIT = 3
+MEMORY_PROMPT_PREFIX = "Relevant context from previous conversations:"
+
+MEMORY_FLD_FACT = "fact"
+MEMORY_FLD_TIMESTAMP = "timestamp"
+MEMORY_FLD_VECTOR = "vector"
 
 # File names
 FILE_SETTINGS = path.join(APP_DIR, "settings.json")
@@ -115,7 +125,6 @@ SELECTABLE_WHISPER_MODEL = "whisper"
 
 TOGGLABLE_SPEECH = "speech"
 TOGGLABLE_HEARING = "hearing"
-TOGGLABLE_CONTEXT = "context"
 
 commands = {
     CMD_SELECT,
@@ -135,5 +144,5 @@ selectables = [
     SELECTABLE_VOICE,
     SELECTABLE_WHISPER_MODEL,
 ]
-togglables = [TOGGLABLE_SPEECH, TOGGLABLE_HEARING, TOGGLABLE_CONTEXT]
+togglables = [TOGGLABLE_SPEECH, TOGGLABLE_HEARING]
 command_args = {CMD_SELECT: selectables, CMD_TOGGLE: togglables}
