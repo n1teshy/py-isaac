@@ -37,9 +37,14 @@ class GroqThinker(ThinkerInterface):
         self, query: str, options: Optional[ThoughtOptions] = None
     ) -> str:
         past_exchanges = (
-            ((options and options.history) or glb.past_exchanges)
-            if glb.settings.context_enabled
-            else []
+            options.history
+            if options and options.history is not None
+            else glb.past_exchanges
+        )
+        system_message = (
+            options.system_message
+            if options and options.system_message is not None
+            else self.config.system_message
         )
         messages = format_messages(
             query=query,
@@ -48,8 +53,7 @@ class GroqThinker(ThinkerInterface):
             role_user=c.GROQ_ROLE_USER,
             role_assistant=c.GROQ_ROLE_ASSISTANT,
             role_system=c.GROQ_ROLE_SYSTEM,
-            system_message=(options and options.system_message)
-            or self.config.system_message,
+            system_message=system_message,
             past_exchanges=past_exchanges,
         )
         try:

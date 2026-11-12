@@ -16,7 +16,7 @@ import isaac.globals as glb
 import isaac.sync as sync
 from isaac.speakers.utils import mute
 from isaac.theme import BOLD_BRIGHT, BRIGHT, RESET
-from isaac.thinkers.utils import post_query, pre_query
+from isaac.thinkers.utils import get_thought_options, post_query, pre_query
 from isaac.utils import clear, handle_lm_response, label_switch, safe_print
 
 
@@ -116,8 +116,6 @@ def handle_toggle(args: list[str]):
 
     if arg == c.TOGGLABLE_SPEECH:
         glb.settings.toggle_speech()
-    elif arg == c.TOGGLABLE_CONTEXT:
-        glb.settings.toggle_context()
     else:
         glb.settings.toggle_hearing()
 
@@ -157,8 +155,6 @@ def display_status():
         "  %smodel:%s %s" % (BRIGHT, RESET, lang_model),
         "  %sinstruction:%s %s"
         % (BRIGHT, RESET, settings.system_message or "null"),
-        "  %scontext:%s %s"
-        % (BRIGHT, RESET, label_switch(settings.context_enabled)),
         "%sspeech:%s" % (BOLD_BRIGHT, RESET),
         "  %sstatus:%s %s"
         % (BRIGHT, RESET, label_switch(settings.speech_enabled)),
@@ -183,11 +179,6 @@ def display_commands():
         % (BOLD_BRIGHT, c.CMD_TOGGLE, RESET),
         "  %s%s %s%s to toggle the assistant's speech"
         % (BRIGHT, c.CMD_TOGGLE, c.TOGGLABLE_SPEECH, RESET),
-        (
-            "  %s%s %s%s to toggle the use of conversation"
-            " history for coherent responses"
-        )
-        % (BRIGHT, c.CMD_TOGGLE, c.TOGGLABLE_CONTEXT, RESET),
         "  %s%s %s%s to toggle the assistant's ability to hear you"
         % (BRIGHT, c.CMD_TOGGLE, c.TOGGLABLE_HEARING, RESET),
         "%s%s%s for selecting from available models and voices"
@@ -272,7 +263,8 @@ def run_query(query: str):
         else:
             pre_query()
             try:
-                answer = glb.thinker.think(query)
+                options = get_thought_options(query)
+                answer = glb.thinker.think(query, options=options)
                 handle_lm_response(answer)
                 post_query(query, answer)
             except Exception as e:

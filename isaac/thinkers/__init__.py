@@ -10,6 +10,7 @@ class ThinkerConfig:
     system_message: str
 
 
+@dataclass
 class ThoughtOptions:
     system_message: Optional[str] = None
     history: Optional[list] = None
